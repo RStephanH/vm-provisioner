@@ -1,0 +1,14 @@
+---
+- name: Query the Docker client and daemon
+  ansible.builtin.command: docker version
+  register: docker_version_output
+  changed_when: false    # read-only command
+
+- name: Check that this is the Community Edition
+  ansible.builtin.assert:
+    that: "'Docker Engine - Community' in docker_version_output.stdout"
+    fail_msg: "Docker is not the Community Edition"
+
+- name: Check that the Compose plugin works
+  ansible.builtin.command: docker compose version
+  changed_when: false

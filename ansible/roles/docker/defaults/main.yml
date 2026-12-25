@@ -1,0 +1,13 @@
+---
+docker_packages:
+  - docker-ce            # ce = Community Edition
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+docker_remove_conflicting: true
+
+# Resolves to .../linux/debian or .../linux/ubuntu
+docker_repo_uri: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}"
+docker_repo_key_url: "{{ docker_repo_uri }}/gpg"

@@ -1,0 +1,6 @@
+---
+- name: Install Docker CE
+  hosts: docker_hosts
+  become: true
+  roles:
+    - docker

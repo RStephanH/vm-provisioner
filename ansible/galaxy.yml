@@ -1,0 +1,8 @@
+---
+namespace: rstephanh
+name: vm-provisioner
+version: 0.1.0
+readme: README.md
+authors:
+  - RStephanH
+description: Reusable VM provisioning roles

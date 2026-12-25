@@ -1,0 +1,11 @@
+---
+all:
+  children:
+    docker_hosts:
+      hosts:
+        debian-test:
+          ansible_host: 192.168.x.x   # replace
+          ansible_user: debian
+        ubuntu-test:
+          ansible_host: 192.168.x.x   # replace
+          ansible_user: ubuntu

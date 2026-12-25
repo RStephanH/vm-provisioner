@@ -1,0 +1,9 @@
+---
+docker_conflicting_packages:
+  - docker.io
+  - docker-compose
+  - docker-compose-v2    # Ubuntu-only package
+  - docker-doc
+  - podman-docker
+  - containerd
+  - runc

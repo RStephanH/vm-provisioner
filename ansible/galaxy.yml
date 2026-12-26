@@ -1,6 +1,6 @@
 ---
 namespace: rstephanh
-name: vm-provisioner
+name: vm_provisioner
 version: 0.1.0
 readme: README.md
 authors:

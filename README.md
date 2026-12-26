@@ -1,814 +1,191 @@
 # VM Provisioner
 
-Automated provisioning of Ubuntu virtual machines using **KVM/QEMU**, **libvirt**, **cloud-init** and **QCOW2** backing images.
+Automated provisioning of Linux virtual machines and servers:
 
-The goal of this project is to make the creation of fresh Linux VMs reproducible, configurable and fast, while keeping a single Ubuntu cloud image shared between multiple virtual machines.
+- **Shell scripts** create Ubuntu VMs with KVM/QEMU, libvirt, cloud-init and QCOW2 backing images.
+- **Ansible** configures existing Ubuntu or Debian machines over SSH.
 
 ## Features
 
-- Ubuntu 24.04 LTS cloud image
-- KVM/QEMU virtualization
-- libvirt VM management
-- Automated VM creation with `virt-install`
-- Cloud-init based configuration
-- SSH key authentication
-- No password-based SSH authentication
-- QCOW2 backing images to avoid duplicating the base image
-- Configurable:
-  - VM name
-  - RAM
-  - vCPUs
-  - disk size
-  - storage location
-  - network
-  - username
-  - provisioning profile
-- Reusable Ubuntu provisioning profiles
-- Docker development environment
-- OWASP Juice Shop security laboratory
-
----
-
-## Architecture
-
-The project uses an Ubuntu cloud image as a common base for multiple VMs.
-
-```text
-                    Ubuntu Cloud Image
-                 noble-server-cloudimg-amd64.img
-                              │
-                 ┌────────────┴────────────┐
-                 │                         │
-                 ▼                         ▼
-          ubuntu-fresh                 docker-dev
-          disk.qcow2                   disk.qcow2
-                 │                         │
-                 ▼                         ▼
-             cloud-init                cloud-init
-                 │                         │
-                 ▼                         ▼
-             Ubuntu VM                 Ubuntu VM
-```
-
-Each VM gets its own QCOW2 disk while sharing the same Ubuntu cloud image.
-
-This avoids maintaining a complete independent base image for every VM.
-
----
+- Ubuntu 24.04 LTS VM creation with `virt-install`
+- One shared cloud image, one QCOW2 disk per VM
+- SSH key authentication, no password-based SSH
+- Configurable name, RAM, vCPUs, disk, storage, network, user and profile
+- Composable provisioning profiles: `minimal`, `docker`, `juice-shop`
+- Idempotent Ansible role for Docker CE (Ubuntu and Debian)
 
 ## Repository Structure
 
 ```text
 vm-provisioner/
-├── README.md
+├── ansible/
+│   ├── ansible.cfg
+│   ├── galaxy.yml                  # collection metadata
+│   ├── README.md
+│   ├── inventory/hosts.yml.example
+│   ├── playbooks/
+│   │   ├── docker.yml
+│   │   └── nginx.yml
+│   └── roles/docker/
+│       ├── defaults/main.yml
+│       ├── vars/{Debian.yml,Ubuntu.yml}
+│       └── tasks/{main.yml,install.yml,verify.yml}
+├── profiles/ubuntu/
+│   ├── minimal/setup.sh
+│   ├── docker/setup.sh
+│   └── juice-shop/setup.sh
+├── scripts/ubuntu/create-vm.sh
+├── terraform/main.tf               # work in progress
 ├── LICENSE
-├── .gitignore
-│
-├── scripts/
-│   └── ubuntu/
-│       └── create-vm.sh
-│
-└── profiles/
-    └── ubuntu/
-        ├── minimal.yaml
-        ├── docker.yaml
-        └── juice-shop.yaml
+└── README.md
 ```
 
-The provisioning script is responsible for VM creation, while profiles define the software and configuration installed inside the VM.
+## VM Creation
 
----
+### Requirements
 
-# Requirements
+Linux with KVM support (`/dev/kvm`), libvirt, `virt-install`, `virsh`, `qemu-img`, `cloud-localds` and `wget`.
 
-The host machine must have:
-
-- Linux
-- KVM/QEMU
-- libvirt
-- `virt-install`
-- `virsh`
-- `qemu-img`
-- `cloud-localds`
-- `wget`
-
-For Arch-based systems:
+On Arch-based systems:
 
 ```bash
 sudo pacman -S qemu-desktop libvirt virt-install cloud-image-utils wget
-```
-
-Enable libvirt:
-
-```bash
 sudo systemctl enable --now libvirtd
 ```
 
-Verify virtualization support:
+### Quick Start
 
 ```bash
-ls /dev/kvm
-```
-
-Expected:
-
-```text
-/dev/kvm
-```
-
-Verify the required commands:
-
-```bash
-command -v wget
-command -v cloud-localds
-command -v qemu-img
-command -v virt-install
-command -v virsh
-```
-
----
-
-# Quick Start
-
-Clone the repository:
-
-```bash
-git clone <repository-url>
+git clone https://github.com/RStephanH/vm-provisioner.git
 cd vm-provisioner
-```
-
-Create a default Ubuntu VM:
-
-```bash
 ./scripts/ubuntu/create-vm.sh
 ```
 
-The default configuration is:
+The cloud image is downloaded automatically if it is missing.
 
-```text
-VM name:       ubuntu-fresh
-RAM:           2048 MB
-vCPUs:         1
-Disk:          20G
-User:          ubuntu
-Network:       default
-Storage:       /mnt/vm-storage
-Profile:       minimal
-```
+### Options
 
-The script automatically downloads the Ubuntu cloud image if it is not already present.
-
----
-
-# Storage Layout
-
-By default, VM data is stored under:
-
-```text
-/mnt/vm-storage/
-```
-
-Example:
-
-```text
-/mnt/vm-storage/
-├── images/
-│   └── noble-server-cloudimg-amd64.img
-│
-└── vms/
-    ├── ubuntu-fresh/
-    │   ├── disk.qcow2
-    │   ├── seed.iso
-    │   └── user-data.yaml
-    │
-    ├── docker-dev/
-    │   ├── disk.qcow2
-    │   ├── seed.iso
-    │   └── user-data.yaml
-    │
-    └── juice-shop/
-        ├── disk.qcow2
-        ├── seed.iso
-        └── user-data.yaml
-```
-
-The Ubuntu cloud image is downloaded once and reused as the backing image for new VMs.
-
----
-
-# Command-Line Options
-
-The provisioning script supports:
-
-```text
---name NAME
---ram MB
---vcpus COUNT
---disk SIZE
---username USER
---storage PATH
---network NAME
---profile NAME
--h, --help
-```
-
-## Examples
-
-Create a default VM:
+| Option | Description | Default |
+|---|---|---|
+| `--name NAME` | VM name | `ubuntu-fresh` |
+| `--ram MB` | Memory | `2048` |
+| `--vcpus COUNT` | Virtual CPUs | `1` |
+| `--disk SIZE` | Disk size | `20G` |
+| `--username USER` | VM user | `ubuntu` |
+| `--storage PATH` | Storage location | `/mnt/vm-storage` |
+| `--network NAME` | libvirt network | `default` |
+| `--profile NAME` | Provisioning profile | `minimal` |
+| `-h, --help` | Show help | |
 
 ```bash
-./scripts/ubuntu/create-vm.sh
+./scripts/ubuntu/create-vm.sh --name dev-box --ram 4096 --vcpus 2 --disk 40G
 ```
 
-Create a VM named `dev-box`:
+### Profiles
+
+Profiles are composable: each one reuses the setup scripts of the profiles it depends on.
+
+| Profile | Scripts applied, in order | Result |
+|---|---|---|
+| `minimal` | `minimal` | QEMU guest agent |
+| `docker` | `minimal`, `docker` | Adds Docker CE, the Compose plugin and `docker` group membership |
+| `juice-shop` | `minimal`, `docker`, `juice-shop` | Adds OWASP Juice Shop on port `3000` |
 
 ```bash
-./scripts/ubuntu/create-vm.sh \
-  --name dev-box
+./scripts/ubuntu/create-vm.sh --name juice-shop --profile juice-shop
 ```
 
-Create a larger VM:
+### Storage and Authentication
 
-```bash
-./scripts/ubuntu/create-vm.sh \
-  --name dev-box \
-  --ram 4096 \
-  --vcpus 2 \
-  --disk 40G
-```
+VM data lives in `/mnt/vm-storage/` (`images/` for the base image, `vms/<VM_NAME>/` for each VM).
 
-Create a VM with a custom username:
+The script injects `~/.ssh/id_ed25519.pub` through cloud-init and can offer to generate the key if it does not exist.
 
-```bash
-./scripts/ubuntu/create-vm.sh \
-  --name dev-box \
-  --username dev
-```
-
-Use a different storage location:
-
-```bash
-./scripts/ubuntu/create-vm.sh \
-  --name dev-box \
-  --storage /path/to/storage
-```
-
----
-
-# SSH Authentication
-
-The VMs use SSH public-key authentication.
-
-By default, the script looks for:
-
-```text
-~/.ssh/id_ed25519.pub
-```
-
-If the key does not exist, the script can offer to generate one.
-
-The public key is injected into the VM through cloud-init.
-
-Password-based SSH authentication is disabled:
-
-```yaml
-ssh_pwauth: false
-```
-
-After the VM has started, connect with:
-
-```bash
-ssh ubuntu@<VM_IP>
-```
-
-For a custom username:
-
-```bash
-ssh <username>@<VM_IP>
-```
-
----
-
-# Cloud-Init
-
-Cloud-init performs the initial configuration of the VM.
-
-The generated configuration contains:
-
-- the VM user
-- sudo permissions
-- the SSH public key
-- disabled password authentication
-- the selected provisioning profile
-
-A simplified configuration looks like:
-
-```yaml
-#cloud-config
-
-users:
-  - name: ubuntu
-    sudo: ALL=(ALL) NOPASSWD:ALL
-    shell: /bin/bash
-    ssh_authorized_keys:
-      - <SSH_PUBLIC_KEY>
-
-ssh_pwauth: false
-```
-
-The generated file is stored at:
-
-```text
-/mnt/vm-storage/vms/<VM_NAME>/user-data.yaml
-```
-
-It is converted into a NoCloud seed ISO using:
-
-```bash
-cloud-localds
-```
-
----
-
-# Provisioning Profiles
-
-Profiles allow the same VM creation mechanism to produce different environments.
-
-Available profiles:
-
-```text
-minimal
-docker
-juice-shop
-```
-
----
-
-## Minimal Profile
-
-The `minimal` profile provides a basic Ubuntu environment with the QEMU guest agent.
-
-It installs:
-
-```text
-qemu-guest-agent
-```
-
-and enables the service.
-
-Use it as a clean starting point for infrastructure, development or experimentation.
-
-Example:
-
-```bash
-./scripts/ubuntu/create-vm.sh \
-  --name ubuntu-minimal \
-  --profile minimal
-```
-
----
-
-# Docker Profile
-
-The `docker` profile installs Docker Engine and Docker Compose.
-
-It uses Docker's official Ubuntu repository and installs:
-
-```text
-docker-ce
-docker-ce-cli
-containerd.io
-docker-buildx-plugin
-docker-compose-plugin
-```
-
-The Docker service is enabled and started automatically.
-
-The VM user is also added to the `docker` group.
-
-After connecting to the VM, reconnect your SSH session before using Docker without `sudo`.
-
-Check Docker:
-
-```bash
-docker version
-```
-
-Check Docker Compose:
-
-```bash
-docker compose version
-```
-
-Example:
-
-```bash
-./scripts/ubuntu/create-vm.sh \
-  --name docker-dev \
-  --profile docker
-```
-
----
-
-# OWASP Juice Shop Profile
-
-The `juice-shop` profile creates a ready-to-use web security laboratory based on **OWASP Juice Shop**.
-
-The profile installs Docker and runs Juice Shop as a container.
-
-Architecture:
-
-```text
-Ubuntu VM
-   │
-   └── Docker
-        │
-        └── OWASP Juice Shop
-             │
-             └── TCP 3000
-```
-
-The Juice Shop container is configured to:
-
-- use the official `bkimminich/juice-shop` image
-- run in detached mode
-- restart automatically
-- expose port `3000`
-
-Example:
-
-```bash
-./scripts/ubuntu/create-vm.sh \
-  --name juice-shop \
-  --profile juice-shop
-```
-
-After the VM starts, find its IP:
-
-```bash
-sudo virsh domifaddr juice-shop
-```
-
-Then access Juice Shop:
-
-```text
-http://<VM_IP>:3000
-```
-
-Check the container:
-
-```bash
-docker ps
-```
-
-Check its logs:
-
-```bash
-docker logs juice-shop
-```
-
-The Juice Shop profile is intended for **authorized local security testing and learning**.
-
----
-
-# Profile Relationship
-
-The current profiles are designed around different VM purposes:
-
-```text
-                    Ubuntu VM
-                        │
-          ┌─────────────┼─────────────┐
-          │             │             │
-          ▼             ▼             ▼
-       minimal        docker      juice-shop
-          │             │             │
-          ▼             ▼             ▼
-       Base VM     Docker host    Security Lab
-```
-
-The Juice Shop environment relies on Docker to run the application.
-
-The long-term goal is to make these profiles explicitly composable so that dependencies can be represented directly:
-
-```text
-minimal
-   │
-   └── docker
-         │
-         └── juice-shop
-```
-
-This avoids duplicating Docker provisioning logic between profiles.
-
----
-
-# QCOW2 Backing Images
-
-The project uses QCOW2 backing files rather than copying the complete Ubuntu image for every VM.
-
-Conceptually:
-
-```text
-                 Ubuntu Cloud Image
-                        │
-          ┌─────────────┴─────────────┐
-          │                           │
-          ▼                           ▼
-      VM disk #1                  VM disk #2
-      disk.qcow2                  disk.qcow2
-          │                           │
-          ▼                           ▼
-      Ubuntu VM                   Ubuntu VM
-```
-
-A VM disk is created with:
-
-```bash
-qemu-img create \
-  -f qcow2 \
-  -F qcow2 \
-  -b "$IMAGE_PATH" \
-  "$VM_DISK" \
-  "$DISK_SIZE"
-```
-
-This allows multiple VMs to share the same base image while keeping their writable state separate.
-
----
-
-# Managing VMs
-
-List all VMs:
+### Managing VMs
 
 ```bash
 sudo virsh list --all
-```
-
-Start a VM:
-
-```bash
-sudo virsh start ubuntu-fresh
-```
-
-Stop a VM:
-
-```bash
-sudo virsh shutdown ubuntu-fresh
-```
-
-Force stop a VM if necessary:
-
-```bash
-sudo virsh destroy ubuntu-fresh
-```
-
-Remove a VM definition:
-
-```bash
-sudo virsh undefine ubuntu-fresh
-```
-
----
-
-# Finding the VM IP
-
-Use:
-
-```bash
-sudo virsh domifaddr ubuntu-fresh
-```
-
-Or:
-
-```bash
-sudo virsh net-dhcp-leases default
-```
-
-Then connect through SSH:
-
-```bash
+sudo virsh start <VM_NAME>
+sudo virsh shutdown <VM_NAME>
+sudo virsh domifaddr <VM_NAME>    # find the IP
 ssh ubuntu@<VM_IP>
 ```
 
----
-
-# Inspecting a VM
-
-Display VM information:
-
-```bash
-sudo virsh dominfo ubuntu-fresh
-```
-
-Display network interfaces:
-
-```bash
-sudo virsh domiflist ubuntu-fresh
-```
-
-Open the VM console:
-
-```bash
-sudo virsh console ubuntu-fresh
-```
-
-Exit the console with:
-
-```text
-Ctrl + ]
-```
-
----
-
-# Recreating a VM
-
-Each VM has its own directory:
-
-```text
-/mnt/vm-storage/vms/<VM_NAME>/
-```
-
-To recreate a VM:
+To delete a VM and its disk (irreversible):
 
 ```bash
 sudo virsh destroy <VM_NAME>
 sudo virsh undefine <VM_NAME>
+sudo rm -rf /mnt/vm-storage/vms/<VM_NAME>
 ```
 
-Remove its VM storage:
+## Ansible
+
+### Requirements
+
+- Control machine: `ansible-core` 2.15 or later
+- Target: Ubuntu or Debian, SSH access, Python 3, sudo privileges
+
+### Usage
 
 ```bash
-rm -rf /mnt/vm-storage/vms/<VM_NAME>
+cd ansible
+cp inventory/hosts.yml.example inventory/hosts.yml   # then edit it
+ansible docker_hosts -m ping
+ansible-playbook playbooks/docker.yml -K
 ```
 
-Then provision it again:
+### Docker Role
+
+The role:
+
+1. checks that the distribution is supported;
+2. installs Docker CE from Docker's official repository only if a package is missing;
+3. enables and starts the service;
+4. verifies the Community Edition and the Compose plugin.
+
+When an installation is needed, conflicting packages such as `docker.io` are removed first, which stops running containers. The role does not add users to the `docker` group.
+
+### Test Status
+
+| Scenario | Status |
+|---|---|
+| Ubuntu, Docker already installed | Tested (`changed=0`) |
+| Ubuntu, fresh install | Not tested yet |
+| Debian | Not tested yet |
+
+### Use From Another Project
+
+```yaml
+# requirements.yml
+collections:
+  - name: https://github.com/RStephanH/vm-provisioner.git#/ansible/
+    type: git
+    version: master   # prefer a commit SHA for reproducibility
+```
 
 ```bash
-./scripts/ubuntu/create-vm.sh \
-  --name <VM_NAME>
+ansible-galaxy collection install -r requirements.yml
 ```
 
-The shared Ubuntu cloud image remains untouched.
+Then use the role `rstephanh.vm_provisioner.docker`.
 
----
+## Security Considerations
 
-# Security Considerations
+- The VM user created by the script has passwordless sudo.
+- Membership in the `docker` group is equivalent to root access.
+- The real Ansible inventory is git-ignored.
+- OWASP Juice Shop is intentionally vulnerable: keep it on a controlled network and test only systems you are authorized to test.
 
-This project is primarily intended for local development, infrastructure experimentation and security laboratories.
+## Roadmap
 
-## SSH
+- [x] Ubuntu cloud image provisioning with cloud-init
+- [x] Composable profiles: minimal, Docker and Juice Shop
+- [x] Ansible Docker role
+- [ ] Fresh-install tests on Ubuntu and Debian
+- [ ] VM deletion, status and IP discovery helpers
+- [ ] Terraform provisioning
 
-The provisioning process:
+## License
 
-- uses SSH public-key authentication
-- disables password-based SSH authentication
-- creates a sudo-enabled VM user
-- never copies the SSH private key into the VM
-
-## Docker
-
-Membership in the `docker` group provides highly privileged access inside the VM.
-
-Only trusted users should be added to this group.
-
-## OWASP Juice Shop
-
-OWASP Juice Shop is intentionally vulnerable and is designed for security education and authorized testing.
-
-Keep the Juice Shop VM on a controlled network and do not expose the vulnerable application beyond the environment where it is intended to be used.
-
----
-
-# Design Goals
-
-## Reproducibility
-
-The same provisioning command should create the same type of environment.
-
-## Minimal Manual Configuration
-
-A newly created VM should require as little manual setup as possible.
-
-## Reusability
-
-The Ubuntu cloud image is downloaded once and reused by multiple VMs.
-
-## Separation of Concerns
-
-```text
-VM Provisioning
-      │
-      ├── Virtualization
-      ├── Storage
-      ├── Networking
-      └── Cloud-init
-             │
-             └── Profiles
-                    │
-                    ├── Minimal
-                    ├── Docker
-                    └── Juice Shop
-```
-
-The main script handles VM creation, while profiles describe the environment installed inside the VM.
-
-## Extensibility
-
-New environments should be addable without rewriting the core VM provisioning logic.
-
----
-
-# Roadmap
-
-- [x] Ubuntu 24.04 cloud image provisioning
-- [x] KVM/QEMU support
-- [x] libvirt integration
-- [x] QCOW2 backing images
-- [x] Cloud-init configuration
-- [x] SSH key authentication
-- [x] Configurable VM resources
-- [x] Minimal Ubuntu profile
-- [x] Docker profile
-- [x] OWASP Juice Shop profile
-- [ ] Composable profile architecture
-- [ ] Profile dependency handling
-- [ ] VM deletion helper
-- [ ] VM listing/status helper
-- [ ] Automated IP discovery
-- [ ] Additional development profiles
-- [ ] Security lab profiles
-- [ ] Profile validation
-- [ ] Automated provisioning tests
-
----
-
-# Example Environments
-
-| Profile      | Purpose                 |
-| ------------ | ------------------------ |
-| `minimal`    | Clean Ubuntu VM         |
-| `docker`     | Container development   |
-| `juice-shop` | Web security laboratory |
-
-Future profiles could include:
-
-| Profile        | Purpose                         |
-| -------------- | -------------------------------- |
-| `development`  | General development environment |
-| `security-lab` | Security testing environment    |
-| `monitoring`   | Monitoring and observability    |
-| `database`     | Database experimentation        |
-
----
-
-# Why Cloud Images?
-
-A traditional VM workflow usually looks like:
-
-```text
-Ubuntu ISO
-    │
-    ▼
-Manual installation
-    │
-    ▼
-System configuration
-    │
-    ▼
-Package installation
-    │
-    ▼
-Ready VM
-```
-
-This project uses an Ubuntu cloud image instead:
-
-```text
-Ubuntu Cloud Image
-       │
-       ▼
-   cloud-init
-       │
-       ▼
-    profile
-       │
-       ▼
-   Ready VM
-```
-
-This makes VM provisioning faster, reproducible and easier to automate.
-
----
-
-# License
-
-This project is licensed under the terms of the license included in this repository.
-
----
-
-# Disclaimer
-
-This project is intended for **development, infrastructure experimentation and authorized security laboratories**.
-
-When using security-oriented profiles such as OWASP Juice Shop, only test systems and applications that you own or have explicit permission to test.
+See [LICENSE](LICENSE).

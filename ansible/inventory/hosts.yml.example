@@ -9,3 +9,8 @@ all:
         ubuntu-test:
           ansible_host: 192.168.x.x   # replace
           ansible_user: ubuntu
+    n8n_hosts:
+      hosts:
+        n8n-test:
+          ansible_host: 192.168.x.x   # replace
+          ansible_user: debian

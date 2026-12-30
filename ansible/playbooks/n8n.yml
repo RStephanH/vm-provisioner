@@ -1,0 +1,7 @@
+---
+- name: Install Docker CE and deploy n8n
+  hosts: n8n_hosts
+  become: true
+  roles:
+    - docker
+    - n8n

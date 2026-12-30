@@ -1,0 +1,9 @@
+---
+- name: Check the n8n health endpoint
+  ansible.builtin.uri:
+    url: "http://{{ n8n_bind_address }}:{{ n8n_port }}/healthz"
+    status_code: 200
+  register: n8n_health
+  until: n8n_health.status == 200
+  retries: 10
+  delay: 5

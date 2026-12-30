@@ -1,0 +1,8 @@
+---
+n8n_image: docker.n8n.io/n8nio/n8n
+n8n_version: "3.7.7"              # pinned for reproducibility
+n8n_project_dir: /opt/n8n
+n8n_bind_address: 127.0.0.1       # not reachable from the network
+n8n_port: 5678
+n8n_timezone: Etc/UTC
+# n8n_encryption_key: no default on purpose (secret)

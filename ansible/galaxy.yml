@@ -6,3 +6,5 @@ readme: README.md
 authors:
   - RStephanH
 description: Reusable VM provisioning roles
+dependencies:
+  community.docker: ">=3.10.0,<5.0.0"

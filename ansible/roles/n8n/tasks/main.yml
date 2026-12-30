@@ -1,0 +1,37 @@
+---
+- name: Check that the encryption key is provided
+  ansible.builtin.assert:
+    that:
+      - n8n_encryption_key is defined
+      - n8n_encryption_key | length >= 32
+    fail_msg: "Set n8n_encryption_key (32 characters minimum) with Ansible Vault"
+    quiet: true
+
+- name: Create the project directory
+  ansible.builtin.file:
+    path: "{{ n8n_project_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Deploy the environment file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ n8n_project_dir }}/.env"
+    mode: "0600"
+  no_log: true    # keeps the secret out of the output
+
+- name: Deploy the Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ n8n_project_dir }}/compose.yml"
+    mode: "0644"
+
+- name: Start n8n and wait until it is healthy
+  community.docker.docker_compose_v2:
+    project_src: "{{ n8n_project_dir }}"
+    state: present
+    wait: true
+    wait_timeout: 180
+
+- name: Verify the installation
+  ansible.builtin.import_tasks: verify.yml

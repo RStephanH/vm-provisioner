@@ -1,0 +1,3 @@
+---
+n8n_timezone: Indian/Antananarivo
+n8n_encryption_key: change-me   # generate with: openssl rand -hex 32

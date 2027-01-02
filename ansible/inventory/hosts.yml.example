@@ -14,3 +14,13 @@ all:
         n8n-test:
           ansible_host: 192.168.x.x   # replace
           ansible_user: debian
+    jenkins_hosts:
+      hosts:
+        jenkins-test:             # same machine as above; variables are shared
+          ansible_host: 192.168.x.x
+          ansible_user: debian
+    glpi_hosts:
+      hosts:
+        glpi-test:
+          ansible_host: 192.168.x.x   # replace
+          ansible_user: debian

@@ -1,0 +1,24 @@
+# Managed by Ansible
+name: jenkins
+
+services:
+  jenkins:
+    image: "{{ jenkins_image }}:{{ jenkins_version }}"
+    restart: unless-stopped
+    ports:
+      - "{{ jenkins_bind_address }}:{{ jenkins_port }}:8080"
+    environment:
+      TZ: "{{ jenkins_timezone }}"
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - jenkins_home:/var/jenkins_home
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  jenkins_home:

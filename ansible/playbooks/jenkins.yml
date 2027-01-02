@@ -1,0 +1,7 @@
+---
+- name: Install Docker CE and deploy Jenkins
+  hosts: jenkins_hosts
+  become: true
+  roles:
+    - docker
+    - jenkins

@@ -1,0 +1,41 @@
+---
+- name: Check that the database password is provided
+  ansible.builtin.assert:
+    that:
+      - glpi_db_password is defined
+      - glpi_db_password | length >= 24
+      - "\"'\" not in glpi_db_password"
+    fail_msg: "Set glpi_db_password (24 characters minimum, no single quote) with Ansible Vault"
+    quiet: true
+
+- name: Create the project directory
+  ansible.builtin.file:
+    path: "{{ glpi_project_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Deploy the environment files
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ glpi_project_dir }}/{{ item }}"
+    mode: "0600"
+  loop:
+    - glpi.env
+    - db.env
+  no_log: true    # keeps the secret out of the output
+
+- name: Deploy the Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ glpi_project_dir }}/compose.yml"
+    mode: "0644"
+
+- name: Start GLPI and its database
+  community.docker.docker_compose_v2:
+    project_src: "{{ glpi_project_dir }}"
+    state: present
+    wait: true
+    wait_timeout: 300
+
+- name: Verify the installation
+  ansible.builtin.import_tasks: verify.yml

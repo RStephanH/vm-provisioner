@@ -1,0 +1,37 @@
+# Managed by Ansible
+name: glpi
+
+services:
+  glpi:
+    image: "{{ glpi_image }}:{{ glpi_version }}"
+    restart: unless-stopped
+    ports:
+      - "{{ glpi_bind_address }}:{{ glpi_port }}:80"
+    env_file:
+      - glpi.env
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - glpi_data:/var/glpi
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: "{{ glpi_db_image }}:{{ glpi_db_version }}"
+    restart: unless-stopped
+    env_file:
+      - db.env
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      # "$$" keeps Compose from expanding the variables; TCP avoids the init server
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u \"$$MYSQL_USER\" --password=\"$$MYSQL_PASSWORD\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  glpi_data:
+  db_data:

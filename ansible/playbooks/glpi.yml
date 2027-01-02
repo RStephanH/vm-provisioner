@@ -1,0 +1,7 @@
+---
+- name: Install Docker CE and deploy GLPI
+  hosts: glpi_hosts
+  become: true
+  roles:
+    - docker
+    - glpi

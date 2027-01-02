@@ -1,0 +1,9 @@
+---
+- name: Wait for GLPI to answer (the first start installs the database)
+  ansible.builtin.uri:
+    url: "http://{{ glpi_bind_address }}:{{ glpi_port }}/"
+    status_code: 200
+  register: glpi_health
+  until: glpi_health.status == 200
+  retries: 60
+  delay: 5

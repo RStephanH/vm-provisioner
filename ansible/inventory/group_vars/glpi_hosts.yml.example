@@ -1,0 +1,2 @@
+---
+glpi_db_password: change-me   # generate with: openssl rand -hex 24

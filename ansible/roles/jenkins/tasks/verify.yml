@@ -1,0 +1,9 @@
+---
+- name: Check the Jenkins login page
+  ansible.builtin.uri:
+    url: "http://{{ jenkins_bind_address }}:{{ jenkins_port }}/login"
+    status_code: 200
+  register: jenkins_health
+  until: jenkins_health.status == 200
+  retries: 12
+  delay: 5
